@@ -1,124 +1,103 @@
-name: Publish to PyPi and upload executable
+name: Release
 
 on:
   push:
-    branches: [ "main" ]
+    tags: ['v*']
+  release:
+    types: [published]
+
+permissions:
+  contents: read
 
 jobs:
-  Release:
-    runs-on: 'ubuntu-latest'
-    strategy:
-      fail-fast: false
-    outputs:
-      tag: ${{ steps.output_tag.outputs.tag }}
-
+  validate:
+    if: github.repository == 'AndManGames/GameArt' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@master
-    - name: Get version of python package
-      uses: maybe-hello-world/pyproject-check-version@v4
-      id: getversion
-      with:
-        pyproject-path: "./pyproject.toml"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require a versioned commit from main
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          python - <<'PY'
+          import os, tomllib
+          with open('pyproject.toml', 'rb') as f:
+              expected = 'v' + tomllib.load(f)['project']['version']
+          if os.environ['GITHUB_REF'] != 'refs/tags/' + expected:
+              raise SystemExit('Expected tag ' + expected)
+          PY
 
-    - name: Create release
-      id: create_release
-      uses: actions/create-release@latest
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag_name: ${{ steps.getversion.outputs.local_version }}
-        release_name: Release ${{ steps.getversion.outputs.local_version }}
-        body: |
-          GameArt ${{ steps.getversion.outputs.local_version }}
-        draft: false
-        prerelease: false
+  checks:
+    needs: validate
+    uses: ./.github/workflows/pull_request_checks.yml
 
-    - name: Output tag
-      id: output_tag
-      run: echo "tag=${{ steps.getversion.outputs.local_version }}" >> "$GITHUB_OUTPUT"
-
-  PyPi:
-    needs: Release
-    runs-on: 'ubuntu-latest'
-    strategy:
-      fail-fast: false
-
-    steps:
-    - uses: actions/checkout@master
-    - uses: actions/setup-python@v3
-      with:
-        python-version: "3.12"
-    - name: Create virtual environment
-      run: |
-        python -m pip install --upgrade pip
-        python -m venv env
-        source env/bin/activate
-        echo "VIRTUAL ENV:" $VIRTUAL_ENV
-    - name: Install dependencies
-      run: |
-        python -m pip install .[release]
-
-    - name: Build package
-      run: python -m build
-    - name: Publish package
-      uses: pypa/gh-action-pypi-publish@27b31702a0e7fc50959f5ad993c78deac1bdfc29
-      with:
-        user: __token__
-        password: ${{ secrets.PYPI_API_TOKEN }}
-
-  PyInstaller:
-    needs: Release
+  desktop:
+    if: github.event_name == 'push'
+    needs: checks
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
-      fail-fast: false
       matrix:
-        os: ['windows-latest', 'ubuntu-latest']
-        include:
-          - os: 'windows-latest'
-            activate: 'env\Scripts\activate'
-          - os: 'ubuntu-latest'
-            activate: 'source env/bin/activate'
-
+        os: [windows-latest, ubuntu-latest]
     steps:
-    - uses: actions/setup-python@v3
-      with:
-        python-version: "3.12"
-    - name: Create virtual environment
-      run: |
-        python -m pip install --upgrade pip
-        python -m venv env
-        ${{ matrix.activate }}
-        echo "VIRTUAL ENV:" $VIRTUAL_ENV
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+      - run: python -m pip install ".[release]"
+      - run: python tools/desktop.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: GameArt-${{ runner.os }}
+          path: dist/GameArt-*.*
+          if-no-files-found: error
 
-    - name: Check out pyinstaller
-      uses: actions/checkout@master
-      with:
-        repository: pyinstaller/pyinstaller
-        path: 'pyinstaller'
-    - name: Build bootloader of pyinstaller
-      run: |
-        cd pyinstaller/bootloader/
-        python ./waf all
-    - name: Install pyinstaller
-      run: |
-        cd pyinstaller
-        python -m pip install .
+  draft:
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - run: |
+          sha256sum GameArt-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes GameArt-* SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
 
-    - uses: actions/checkout@master
-    - name: Install dependencies
-      run: |
-        python -m pip install .[release]
+  package:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install build && python -m build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions
+          path: dist/*
 
-    - name: Create executable
-      run: pyinstaller --onefile ./src/gameart/gui.py --icon ./images/logo.png --distpath ./gameart --name gameart
-    - uses: actions/upload-artifact@v3
-      with:
-        path: gameart/*
-
-    - name: Add gameart executable to release
-      uses: softprops/action-gh-release@v1
-      with:
-        tag_name: ${{ needs.Release.outputs.tag }}
-        files: gameart/*
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  pypi:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}

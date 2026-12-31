@@ -164,6 +164,8 @@ cython_debug/
 # project specific files
 *.csv
 *.exe
+/gameart_demo_*.png
+.ruff_cache/
 
 # project specific folders
 gameart_images/

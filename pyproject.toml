@@ -1,73 +1,57 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "gameart"
-version = "0.1.27"
-authors = [
-  { name="Andreas Schneider", email="andmangames@gmail.com" },
-]
-description = "Create printable art with the movement of your mouse."
+version = "0.2.0"
+authors = [{ name = "Andreas Schneider", email = "andmangames@gmail.com" }]
+description = "Turn a mouse recording into a print-ready poster, entirely offline."
 readme = "README.md"
-requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
 classifiers = [
   "Programming Language :: Python :: 3",
-	"Programming Language :: Python :: 3.10",
-	"Programming Language :: Python :: 3.11",
-	"Programming Language :: Python :: 3.12",
-  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
-  'matplotlib >= 3.8.0',
-  'pandas >= 2.1.1',
-  'fire >= 0.5.0',
-  'pynput >= 1.7.6',
-  'PyQt5 >= 5.15.10'
+  "aggdraw>=1.4.1,<2",
+  "numpy>=2.2,<3",
+  "Pillow>=12.3,<14",
+  "pynput>=1.8.2,<2; sys_platform != 'win32'",
+  "PySide6-Essentials>=6.10,<7",
 ]
 
 [project.optional-dependencies]
 dev = [
-  'pytest >= 7.4.2',
-  'pre-commit >= 3.5.0',
-  ]
-release = [
-  'build >= 1.0.3'
+  "pytest>=9,<10",
+  "ruff==0.17.8",
+  "pre-commit>=4.5,<5",
+  "detect-secrets==1.5.0",
+  "build>=1.4,<2",
 ]
+release = ["build>=1.4,<2", "pyinstaller>=6.19,<7"]
 
 [project.scripts]
 gameart = "gameart.cli:main"
+
+[project.gui-scripts]
+gameart-studio = "gameart.api:start_gui"
 
 [project.urls]
 Repository = "https://github.com/AndManGames/GameArt"
 "Bug Tracker" = "https://github.com/AndManGames/GameArt/issues"
 
-[tool.black]
-line-length = 79
-exclude = '''
-/(
-    \.git
-| \.hg
-| \.mypy_cache
-| \.tox
-| \.env
-| \.venv
-| \.venv_gameart
-| _build
-| buck-out
-| build
-)/
-'''
+[tool.ruff]
+line-length = 100
 
-[tool.flake8]
-max-line-length = 79
-exclude = [".git", "__pycache__", "dist", "env", "venv", "venv_gameart"]
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
 
-[tool.isort]
-atomic = true
-profile = "black"
-line_length = 79
-skip_gitignore = true
-
-[tool.mypy]
-exclude = ["env", "venv", "venv_gameart"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
