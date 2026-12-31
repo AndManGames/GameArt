@@ -17,4 +17,14 @@ Read-only checks: `gh api repos/AndManGames/GameArt/rules/branches/main`, `gh ap
 1. Update `pyproject.toml` in a reviewed PR. Run the checks in [CONTRIBUTING](../CONTRIBUTING.md). Install `.[release]` in a clean Python 3.14 environment and run `python tools/desktop.py` on each target platform. Keep the entire `dist/GameArt` directory together. Linux builds target the runner’s glibc and X11.
 2. Manually check the demo, recording/stop/restart with consent, a locked-cursor game on Windows, legacy CSV import, headless CLI and a full-size export with wrap. Check bundled licenses and provide required third-party notices, license texts and corresponding source for the distributed versions, including dynamically linked Qt/PySide (LGPLv3). Do not publish unverified builds.
 3. The owner tags the checked `main` commit `vX.Y.Z` matching the package. Pushing that tag runs CI and builds a **draft** GitHub release with desktop archives and SHA-256 checksums. Inspect the draft, test unpacked downloads and write release notes. Do not move an existing tag.
-4. Publishing a non-prerelease draft as the owner runs the tests again, builds the sdist and wheel, and uploads them to PyPI with the existing `PYPI_API_TOKEN` secret. Use a project-scoped token. A prerelease skips PyPI. Verify a fresh install and download after publication.
+4. Publishing a stable draft as the owner runs the tests again, builds the sdist and wheel, and uploads them to PyPI. A prerelease skips PyPI. Check the Release run, the files on [PyPI](https://pypi.org/project/gameart/) and a fresh install. A failed PyPI upload does not undo the GitHub release. Diagnose the failure before retrying; never replace an existing version.
+
+## PyPI Trusted Publishing
+
+Before tagging a version that uses this workflow:
+
+1. In GitHub → Settings → Environments, restrict `pypi` to **tags** matching `v*` only. Keep the owner-only tag creation rule active.
+2. In [gameart → Publishing](https://pypi.org/manage/project/gameart/settings/publishing/) on PyPI, add a GitHub publisher with owner `AndManGames`, repository `GameArt`, workflow filename `releases.yml` (no directory) and environment `pypi`. All four values must match. See the [PyPI setup guide](https://docs.pypi.org/trusted-publishers/adding-a-publisher/).
+3. Only the isolated `pypi` job can request an OIDC identity. It downloads the distributions from the same run without checking out or building project code. The PyPA action exchanges that identity for a short-lived credential and generates provenance attestations. No password is passed and there is no token fallback.
+
+**Transition:** `v0.2.0` was tagged with the previous workflow. Publishing that draft still uses `PYPI_API_TOKEN`; merging a workflow change does not rewrite a tag. After the last token-based release and a successful Trusted Publishing upload, delete the GitHub secret and revoke its token on PyPI, checking first that it is not shared with other projects.
