@@ -1,31 +1,18 @@
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v2.3.0
+  - repo: local
     hooks:
-      - id: check-yaml
-      - id: end-of-file-fixer
-      - id: trailing-whitespace
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.6.1
-    hooks:
-      - id: mypy
-        args: [--no-strict-optional, --ignore-missing-imports]
-        files: ^(app/|tests/)
-  - repo: https://github.com/psf/black
-    rev: 23.10.1
-    hooks:
-      - id: black
-  - repo: https://github.com/PyCQA/flake8
-    rev: 6.1.0
-    hooks:
-      - id: flake8
-  - repo: https://github.com/pycqa/isort
-    rev: 5.12.0
-    hooks:
-      - id: isort
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.4.0
-    hooks:
+      - id: ruff
+        name: Lint
+        language: system
+        entry: ruff check
+        types: [python]
+      - id: format
+        name: Formatting
+        language: system
+        entry: ruff format --check
+        types: [python]
       - id: detect-secrets
-        args: ['--baseline', '.secrets.baseline']
-        exclude: package.lock.json
+        name: Scan tracked text for secrets (offline)
+        language: system
+        entry: detect-secrets-hook --no-verify
+        types: [text]

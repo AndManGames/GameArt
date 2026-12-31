@@ -1,0 +1,16 @@
+name: Feature or print style
+description: Suggest a workflow improvement or visual treatment.
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What would you like to make?
+      description: Describe the problem or the look. Do not attach personal mouse data or third-party assets.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Smallest useful change
+      description: For a style, how should movement, rests or repeated visits affect the print? How could we test it with the synthetic demo?
+    validations:
+      required: true

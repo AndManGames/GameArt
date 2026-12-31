@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a recording, preview, export or installation problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not attach real recordings, personal paths or logs. For security reports see [SECURITY.md](https://github.com/AndManGames/GameArt/blob/main/SECURITY.md).
+  - type: textarea
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How can we reproduce this with synthetic data?
+      description: Include steps, options and whether it happens with the built-in demo. For printing include style, edition, dimensions, DPI and wrap.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Environment
+      placeholder: GameArt version, OS, desktop or CLI, install method, Python version if applicable
+    validations:
+      required: true

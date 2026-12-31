@@ -1,0 +1,10 @@
+{
+  "name": "Release tags: repository owner only",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [
+    { "actor_id": 60507629, "actor_type": "User", "bypass_mode": "always" }
+  ],
+  "conditions": { "ref_name": { "include": ["refs/tags/v*", "refs/tags/0.*"], "exclude": [] } },
+  "rules": [{ "type": "creation" }]
+}

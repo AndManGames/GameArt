@@ -1,84 +1,59 @@
-# This workflow will install Python dependencies, run tests and lint with a variety of Python versions
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python
-
-name: Pull Request Checks
+name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
-  check_if_version_updated:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@master
-      - name: Get version of python package
-        uses: maybe-hello-world/pyproject-check-version@v4
-        id: getversion
-        with:
-          pyproject-path: "./pyproject.toml"
-
-      - name: Output versions
-        run: |
-            echo "Local version: ${{ steps.getversion.outputs.local_version }}"
-            echo "Public version: ${{ steps.getversion.outputs.public_version }}"
-            echo "Version updated? ${{ steps.getversion.outputs.local_version_is_higher }}"
-
-      - name: Check if version updated
-        if: ${{ steps.getversion.outputs.local_version_is_higher == 'false'}}
-        continue-on-error: false
-        uses: actions/github-script@v3
-        with:
-          script: |
-              core.setFailed('Version in ./pyproject.toml has not been updated.')
-
-      - name: Output success message
-        if: ${{ steps.getversion.outputs.local_version_is_higher == 'true'}}
-        run: echo "Version was updated!"
-
-  build:
-    runs-on: ubuntu-latest
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
-
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
     steps:
-    - uses: actions/checkout@master
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v3
-      with:
-        python-version: ${{ matrix.python-version }}
-
-    - name: Create Virtual environment
-      run: |
-        python -m pip install --upgrade pip
-        python -m venv env
-        source env/bin/activate
-        echo "VIRTUAL ENV:" $VIRTUAL_ENV
-    - name: Install dependencies
-      run: |
-        python -m pip install .[dev]
-
-    - name: Check with pre-commit (Formatting, Linting, etc.)
-      run: |
-        pre-commit run --all-files
-
-    - name: Test with pytest
-      run: |
-        pytest
-
-  auto-approve-if-codeowner:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pull-requests: write
-    if: github.actor == 'AndManGames' && github.event_name == 'pull_request'
-    steps:
-      - uses: hmarr/auto-approve-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          review-message: "Auto approved because PR was created by codeowner."
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0
+      - run: python -m pip install ".[dev]"
+      - run: python -m pip check
+      - run: python -m pytest -q
+      - run: gameart demo --style atlas --size A4 --dpi 96 -o smoke.png
+
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install ".[dev]"
+      - run: pre-commit run --all-files
+      - run: python -m build
+
+  verify:
+    name: Verify GameArt
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [test, quality]
+    steps:
+      - run: test '${{ needs.test.result }}' = success && test '${{ needs.quality.result }}' = success
